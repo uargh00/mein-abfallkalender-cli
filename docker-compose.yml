@@ -1,0 +1,13 @@
+services:
+  abfallkalender:
+    build: .
+    environment:
+      # Municipality URL on mein-abfallkalender.online (e.g. https://<city>.mein-abfallkalender.online/):
+      CALENDAR_URL: "${CALENDAR_URL:-}"
+      # Set either STREET_ID or STREET_NAME:
+      STREET_ID: "${STREET_ID:-}"
+      STREET_NAME: "${STREET_NAME:-}"
+      # Optional: next_10, next_20, days_7, days_14, all.2026, 01.2026..12.2026
+      FILTER_PERIOD: "${FILTER_PERIOD:-}"
+      DAYS: "${DAYS:-7}"
+      TZ: Europe/Berlin
