@@ -8,31 +8,65 @@ from urllib.parse import urlparse
 
 from app.scraper import WasteEvent, build_calendar_url, fetch_events, find_streets
 
+ANSI_RESET = "\033[0m"
+ANSI_BOLD = "\033[1m"
+ANSI_DIM = "\033[2m"
+ANSI_RED = "\033[31m"
+ANSI_GREEN = "\033[32m"
+ANSI_YELLOW = "\033[33m"
+ANSI_CYAN = "\033[36m"
 
-def format_countdown(event_date: date, today: date) -> str:
-    """Format the relative day delta between `today` and `event_date`."""
+
+class Style:
+    """Minimal ANSI color helper that respects TTY and NO_COLOR."""
+
+    def __init__(self, enabled: bool) -> None:
+        """Initialize styling with color output enabled or disabled."""
+        self.enabled = enabled
+
+    def wrap(self, text: str, *codes: str) -> str:
+        """Wrap `text` with ANSI escape codes if styling is enabled."""
+        if not self.enabled or not codes:
+            return text
+        return f"{''.join(codes)}{text}{ANSI_RESET}"
+
+
+def should_use_color(no_color_flag: bool) -> bool:
+    """Determine whether ANSI color output should be enabled."""
+    if no_color_flag or os.getenv("NO_COLOR") is not None:
+        return False
+    if os.getenv("FORCE_COLOR"):
+        return True
+    return sys.stdout.isatty()
+
+
+def format_countdown(event_date: date, today: date, style: Style) -> str:
+    """Format and subtly highlight the day delta between `today` and `event_date`."""
     delta = (event_date - today).days
     if delta < 0:
-        return f"vor {-delta} Tag(en)"
+        return style.wrap(f"(vor {-delta} Tag(en))", ANSI_DIM)
     if delta == 0:
-        return "HEUTE!"
+        return style.wrap("(HEUTE!)", ANSI_BOLD, ANSI_RED)
     if delta == 1:
-        return "MORGEN!"
-    return f"in {delta} Tagen"
+        return style.wrap("(MORGEN!)", ANSI_BOLD, ANSI_YELLOW)
+    return style.wrap(f"(in {delta} Tagen)", ANSI_DIM)
 
 
-def print_events(title: str, events: list[WasteEvent], today: date) -> None:
+def print_events(
+    title: str, events: list[WasteEvent], today: date, style: Style
+) -> None:
     """Print a formatted table of waste collection events to stdout."""
-    print(f"\n{title}")
-    print("-" * len(title))
+    print(f"\n{style.wrap(title, ANSI_BOLD)}")
+    print(style.wrap("-" * len(title), ANSI_DIM))
     if not events:
-        print("  Keine Termine in diesem Zeitraum.")
+        print(style.wrap("  Keine Termine in diesem Zeitraum.", ANSI_DIM))
         return
 
     for ev in events:
         date_fmt = ev.collection_date.strftime("%d.%m.%Y")
-        countdown = format_countdown(ev.collection_date, today)
-        print(f"  {ev.weekday:<10} {date_fmt}  |  {ev.waste_type:<22} ({countdown})")
+        countdown = format_countdown(ev.collection_date, today, style)
+        sep = style.wrap("|", ANSI_DIM)
+        print(f"  {ev.weekday:<10} {date_fmt}  {sep}  {ev.waste_type:<22} {countdown}")
 
 
 def parse_args() -> argparse.Namespace:
@@ -93,12 +127,19 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Alle geladenen nächsten Termine anzeigen",
     )
+    parser.add_argument(
+        "--no-color",
+        action="store_true",
+        help="Farbige Terminal-Ausgabe deaktivieren (auch via NO_COLOR)",
+    )
     return parser.parse_args()
 
 
 def main() -> int:
     """Run the CLI and return a process exit code."""
     args = parse_args()
+    style = Style(enabled=should_use_color(args.no_color))
+
     try:
         calendar_url = build_calendar_url(
             city=args.city, calendar_url=args.calendar_url
@@ -115,9 +156,11 @@ def main() -> int:
         if not matches:
             print(f"Keine Straße gefunden für: '{args.search}'")
             return 1
-        print(f"Gefundene Straßen für '{args.search}':")
+        print(style.wrap(f"Gefundene Straßen für '{args.search}':", ANSI_BOLD))
         for sid, name in matches:
-            print(f"  ID {sid:<6} -> {name}")
+            id_col = style.wrap(f"ID {sid:<6}", ANSI_GREEN)
+            arrow = style.wrap("->", ANSI_DIM)
+            print(f"  {id_col} {arrow} {name}")
         return 0
 
     street_id = args.street_id.strip()
@@ -140,7 +183,9 @@ def main() -> int:
                 "Bitte genauer angeben oder STREET_ID nutzen:"
             )
             for sid, name in matches[:20]:
-                print(f"  ID {sid:<6} -> {name}")
+                id_col = style.wrap(f"ID {sid:<6}", ANSI_GREEN)
+                arrow = style.wrap("->", ANSI_DIM)
+                print(f"  {id_col} {arrow} {name}")
             if len(matches) > 20:
                 print(f"  ... und {len(matches) - 20} weitere")
             return 1
@@ -158,20 +203,23 @@ def main() -> int:
     host = urlparse(calendar_url).hostname or calendar_url
     city = host.split(".")[0].capitalize()
     header = f"Abfallkalender {city} – {street_label or f'Street ID {street_id}'}"
-    print("=" * len(header))
-    print(header)
-    print(f"Stand: {today.strftime('%d.%m.%Y')}")
-    print("=" * len(header))
+    rule = style.wrap("=" * len(header), ANSI_DIM)
+    print(rule)
+    print(style.wrap(header, ANSI_BOLD, ANSI_CYAN))
+    print(style.wrap(f"Stand: {today.strftime('%d.%m.%Y')}", ANSI_DIM))
+    print(rule)
 
     if period:
-        print_events(f"Termine (Zeitraum: {period})", events, today)
+        print_events(f"Termine (Zeitraum: {period})", events, today, style)
     else:
         week_events = [e for e in events if today <= e.collection_date <= end_date]
-        print_events(f"Termine der nächsten {args.days} Tage", week_events, today)
+        print_events(
+            f"Termine der nächsten {args.days} Tage", week_events, today, style
+        )
 
         if args.all or not week_events:
             upcoming = [e for e in events if e.collection_date >= today]
-            print_events("Alle nächsten Termine", upcoming, today)
+            print_events("Alle nächsten Termine", upcoming, today, style)
 
     print()
     return 0
