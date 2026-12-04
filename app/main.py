@@ -6,7 +6,7 @@ import sys
 from datetime import date, timedelta
 from urllib.parse import urlparse
 
-from app.scraper import WasteEvent, fetch_events, find_streets
+from app.scraper import WasteEvent, build_calendar_url, fetch_events, find_streets
 
 
 def format_countdown(event_date: date, today: date) -> str:
@@ -41,11 +41,19 @@ def parse_args() -> argparse.Namespace:
         description="Müllabfuhr-Termine für mein-abfallkalender.online"
     )
     parser.add_argument(
+        "--city",
+        default=os.getenv("CITY", ""),
+        help=(
+            "Stadt-/Kommunen-Subdomain auf mein-abfallkalender.online, "
+            "z. B. hochheim oder eschwege (Env: CITY)"
+        ),
+    )
+    parser.add_argument(
         "--calendar-url",
         default=os.getenv("CALENDAR_URL", ""),
         help=(
-            "Basis-URL der Kommune, z. B. "
-            "https://<kommune>.mein-abfallkalender.online/ (Env: CALENDAR_URL)"
+            "Optionaler URL-Override für eigene Domains, "
+            "z. B. https://<kommune>.mein-abfallkalender.online/ (Env: CALENDAR_URL)"
         ),
     )
     parser.add_argument(
@@ -91,12 +99,14 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     """Run the CLI and return a process exit code."""
     args = parse_args()
-    calendar_url = args.calendar_url.strip()
-    if not calendar_url:
+    try:
+        calendar_url = build_calendar_url(
+            city=args.city, calendar_url=args.calendar_url
+        )
+    except ValueError as exc:
         print(
-            "Bitte CALENDAR_URL setzen "
-            "(z. B. https://<kommune>.mein-abfallkalender.online/ "
-            "oder --calendar-url nutzen)."
+            f"{exc} Beispiel: --city hochheim oder "
+            "--calendar-url https://<kommune>.mein-abfallkalender.online/"
         )
         return 1
 

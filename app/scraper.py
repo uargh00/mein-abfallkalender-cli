@@ -8,6 +8,8 @@ import requests
 from bs4 import BeautifulSoup
 
 USER_AGENT = "mein-abfallkalender-cli/0.1"
+DOMAIN_SUFFIX = "mein-abfallkalender.online"
+_CITY_RE = re.compile(r"^[a-z0-9-]+$")
 
 
 @dataclass
@@ -25,6 +27,33 @@ def _session() -> requests.Session:
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT})
     return session
+
+
+def build_calendar_url(city: str = "", calendar_url: str = "") -> str:
+    """Resolve the municipality base URL from `calendar_url` or `city`.
+
+    Args:
+        city: Municipality subdomain slug (e.g. ``hochheim``).
+        calendar_url: Optional full URL override for custom domains.
+
+    Returns:
+        Normalized base URL with trailing slash.
+
+    Raises:
+        ValueError: If neither value is set or `city` is not a valid subdomain.
+    """
+    explicit = (calendar_url or "").strip()
+    if explicit:
+        return _normalize_url(explicit)
+
+    slug = (city or "").strip().lower()
+    if not slug:
+        raise ValueError("CITY oder CALENDAR_URL muss gesetzt sein.")
+    if not _CITY_RE.match(slug):
+        raise ValueError(
+            f"Ungültiger Stadt-Slug '{city}': erlaubt sind nur a-z, 0-9 und '-'."
+        )
+    return f"https://{slug}.{DOMAIN_SUFFIX}/"
 
 
 def _normalize_url(base_url: str) -> str:

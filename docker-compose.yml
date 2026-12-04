@@ -2,7 +2,9 @@ services:
   abfallkalender:
     build: .
     environment:
-      # Municipality URL on mein-abfallkalender.online (e.g. https://<city>.mein-abfallkalender.online/):
+      # Municipality subdomain on mein-abfallkalender.online (e.g. hochheim, eschwege):
+      CITY: "${CITY:-}"
+      # Optional full URL override for custom domains:
       CALENDAR_URL: "${CALENDAR_URL:-}"
       # Set either STREET_ID or STREET_NAME:
       STREET_ID: "${STREET_ID:-}"
