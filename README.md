@@ -13,7 +13,13 @@ A lightweight Dockerized CLI tool to query upcoming waste collection dates from 
 
 ## Quick Start (Docker)
 
-Build the image:
+Run directly using the pre-built multi-arch image from GitHub Container Registry (`amd64`, `arm64`, `arm/v7`):
+
+```bash
+docker run --rm -it -e CITY=hochheim -e STREET_ID=29766 ghcr.io/uargh00/mein-abfallkalender-cli:latest
+```
+
+Or build locally with Docker Compose:
 
 ```bash
 docker compose build
