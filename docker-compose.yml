@@ -1,6 +1,11 @@
 services:
   abfallkalender:
     build: .
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       # Municipality subdomain on mein-abfallkalender.online (e.g. hochheim, eschwege):
       CITY: "${CITY:-}"
