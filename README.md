@@ -130,3 +130,7 @@ Copy `.env.example` to `.env` and adjust to your municipality and street:
 This is an **unofficial, independent open-source project** and is not affiliated with, endorsed by, or connected to `mein-abfallkalender.de`, `mein-abfallkalender.online`, or any municipality.
 
 Please use this tool responsibly: query only on demand or at low intervals (e.g., once per day), avoid automated bulk scraping, and respect the operator's terms of service and `robots.txt`. Because this tool parses public HTML pages, upstream website changes may break it at any time.
+
+## License
+
+MIT – see [LICENSE](LICENSE).
