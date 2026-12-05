@@ -16,6 +16,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY --chown=root:root app/ ./app/
 RUN chmod -R a-w /app
 
-USER appuser
+USER 10001:10001
 
 ENTRYPOINT ["python", "-m", "app.main"]
