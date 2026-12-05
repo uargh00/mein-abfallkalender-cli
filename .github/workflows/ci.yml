@@ -78,13 +78,23 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Scan image for CVEs with Trivy
+      - name: Print Trivy CVE table to logs
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: mein-abfallkalender-cli:scan
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Scan image for CVEs with Trivy (SARIF gate)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: mein-abfallkalender-cli:scan
           format: sarif
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
+          limit-severities-for-sarif: true
           ignore-unfixed: true
           exit-code: "1"
 
