@@ -36,6 +36,12 @@ jobs:
       - name: Run Bandit security check
         run: bandit -c pyproject.toml -r app
 
+      - name: Lint Dockerfile with Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: info
+
   docker:
     needs: lint-and-security
     runs-on: ubuntu-latest
