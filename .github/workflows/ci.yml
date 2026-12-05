@@ -36,6 +36,9 @@ jobs:
       - name: Run Bandit security check
         run: bandit -c pyproject.toml -r app
 
+      - name: Run pip-audit dependency check
+        run: pip-audit -r requirements.txt
+
       - name: Lint Dockerfile with Hadolint
         uses: hadolint/hadolint-action@v3.1.0
         with:
