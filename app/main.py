@@ -3,8 +3,9 @@
 import argparse
 import os
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.scraper import WasteEvent, build_calendar_url, fetch_events, find_streets
 
@@ -38,6 +39,19 @@ def should_use_color(no_color_flag: bool) -> bool:
     if os.getenv("FORCE_COLOR"):
         return True
     return sys.stdout.isatty()
+
+
+DEFAULT_TIMEZONE = "Europe/Berlin"
+
+
+def get_today() -> date:
+    """Return today's date in the configured `TZ` timezone (default: Europe/Berlin)."""
+    tz_name = os.getenv("TZ", "").strip() or DEFAULT_TIMEZONE
+    try:
+        tz = ZoneInfo(tz_name)
+    except ZoneInfoNotFoundError as exc:
+        raise ValueError(f"Unbekannte Zeitzone TZ='{tz_name}'.") from exc
+    return datetime.now(tz).date()
 
 
 def format_countdown(event_date: date, today: date, style: Style) -> str:
@@ -194,10 +208,15 @@ def main() -> int:
     period = args.period.strip()
     fetch_period = period or "next_10"
 
+    try:
+        today = get_today()
+    except ValueError as exc:
+        print(str(exc))
+        return 1
+
     street_label, events = fetch_events(
         street_id, filter_period=fetch_period, base_url=calendar_url
     )
-    today = date.today()
     end_date = today + timedelta(days=args.days)
 
     host = urlparse(calendar_url).hostname or calendar_url
