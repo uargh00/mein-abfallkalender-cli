@@ -2,6 +2,8 @@ services:
   abfallkalender:
     build: .
     read_only: true
+    pids_limit: 64
+    mem_limit: 128m
     cap_drop:
       - ALL
     security_opt:
