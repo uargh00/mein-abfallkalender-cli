@@ -10,6 +10,7 @@ A lightweight Dockerized CLI tool to query upcoming waste collection dates from 
 - Search streets and resolve street IDs directly from the CLI
 - Query by `STREET_ID` or `STREET_NAME`
 - Filter by next `N` days (default: 7) or any period supported by the website (`next_10`, `next_20`, `days_7`, `days_14`, `all.YYYY`, `MM.YYYY`)
+- Machine-readable JSON output via `--json` (or `OUTPUT_FORMAT=json`)
 
 ## Quick Start (Docker)
 
@@ -53,6 +54,12 @@ Show all fetched upcoming dates in addition to the 7-day window:
 
 ```bash
 CITY=hochheim STREET_ID=29766 docker compose run --rm abfallkalender --all
+```
+
+Output machine-readable JSON (works for both schedule queries and `--search`):
+
+```bash
+CITY=hochheim STREET_ID=29766 docker compose run --rm abfallkalender --json
 ```
 
 ## Example Outputs
@@ -124,6 +131,7 @@ Copy `.env.example` to `.env` and adjust to your municipality and street:
 | `STREET_NAME`   | Street name substring (optional if `STREET_ID` is set)                                           |
 | `FILTER_PERIOD` | Optional website period filter (`next_10`, `next_20`, `days_7`, `days_14`, `all.YYYY`, `MM.YYYY`) |
 | `DAYS`          | Day window when `FILTER_PERIOD` is not set (default: `7`)                                        |
+| `OUTPUT_FORMAT` | Set to `json` for machine-readable JSON output (same as `--json`)                                |
 
 ## Disclaimer
 
