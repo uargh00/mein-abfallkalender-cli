@@ -12,4 +12,5 @@ docs
 README.md
 docker-compose.yml
 pyproject.toml
+requirements.in
 requirements-dev.txt
