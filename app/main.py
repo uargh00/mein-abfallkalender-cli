@@ -1,6 +1,7 @@
 """CLI entry point for querying waste collection schedules."""
 
 import argparse
+import json
 import os
 import sys
 from datetime import date, datetime, timedelta
@@ -16,6 +17,8 @@ ANSI_RED = "\033[31m"
 ANSI_GREEN = "\033[32m"
 ANSI_YELLOW = "\033[33m"
 ANSI_CYAN = "\033[36m"
+
+DEFAULT_TIMEZONE = "Europe/Berlin"
 
 
 class Style:
@@ -41,9 +44,6 @@ def should_use_color(no_color_flag: bool) -> bool:
     return sys.stdout.isatty()
 
 
-DEFAULT_TIMEZONE = "Europe/Berlin"
-
-
 def get_today() -> date:
     """Return today's date in the configured `TZ` timezone (default: Europe/Berlin)."""
     tz_name = os.getenv("TZ", "").strip() or DEFAULT_TIMEZONE
@@ -64,6 +64,17 @@ def format_countdown(event_date: date, today: date, style: Style) -> str:
     if delta == 1:
         return style.wrap("(MORGEN!)", ANSI_BOLD, ANSI_YELLOW)
     return style.wrap(f"(in {delta} Tagen)", ANSI_DIM)
+
+
+def serialize_event(event: WasteEvent, today: date) -> dict[str, str | int]:
+    """Convert a `WasteEvent` into a JSON-serializable dictionary."""
+    return {
+        "date": event.collection_date.isoformat(),
+        "weekday": event.weekday,
+        "waste_type": event.waste_type,
+        "waste_code": event.waste_code,
+        "days_until": (event.collection_date - today).days,
+    }
 
 
 def print_events(
@@ -142,6 +153,13 @@ def parse_args() -> argparse.Namespace:
         help="Alle geladenen nächsten Termine anzeigen",
     )
     parser.add_argument(
+        "--json",
+        dest="json_output",
+        action="store_true",
+        default=os.getenv("OUTPUT_FORMAT", "").strip().lower() == "json",
+        help="Ausgabe als maschinenlesbares JSON (oder Env: OUTPUT_FORMAT=json)",
+    )
+    parser.add_argument(
         "--no-color",
         action="store_true",
         help="Farbige Terminal-Ausgabe deaktivieren (auch via NO_COLOR)",
@@ -161,15 +179,24 @@ def main() -> int:
     except ValueError as exc:
         print(
             f"{exc} Beispiel: --city hochheim oder "
-            "--calendar-url https://<kommune>.mein-abfallkalender.online/"
+            "--calendar-url https://<kommune>.mein-abfallkalender.online/",
+            file=sys.stderr,
         )
         return 1
 
     if args.search:
         matches = find_streets(args.search, base_url=calendar_url)
         if not matches:
-            print(f"Keine Straße gefunden für: '{args.search}'")
+            print(f"Keine Straße gefunden für: '{args.search}'", file=sys.stderr)
             return 1
+        if args.json_output:
+            payload = {
+                "calendar_url": calendar_url,
+                "query": args.search,
+                "streets": [{"street_id": sid, "name": name} for sid, name in matches],
+            }
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+            return 0
         print(style.wrap(f"Gefundene Straßen für '{args.search}':", ANSI_BOLD))
         for sid, name in matches:
             id_col = style.wrap(f"ID {sid:<6}", ANSI_GREEN)
@@ -184,24 +211,26 @@ def main() -> int:
         if not street_name:
             print(
                 "Bitte STREET_ID oder STREET_NAME setzen "
-                "(oder --search 'Straßenname' nutzen)."
+                "(oder --search 'Straßenname' nutzen).",
+                file=sys.stderr,
             )
             return 1
         matches = find_streets(street_name, base_url=calendar_url)
         if not matches:
-            print(f"Keine Straße gefunden für: '{street_name}'")
+            print(f"Keine Straße gefunden für: '{street_name}'", file=sys.stderr)
             return 1
         if len(matches) > 1:
             print(
                 f"Mehrere Straßen gefunden für '{street_name}'. "
-                "Bitte genauer angeben oder STREET_ID nutzen:"
+                "Bitte genauer angeben oder STREET_ID nutzen:",
+                file=sys.stderr,
             )
             for sid, name in matches[:20]:
                 id_col = style.wrap(f"ID {sid:<6}", ANSI_GREEN)
                 arrow = style.wrap("->", ANSI_DIM)
-                print(f"  {id_col} {arrow} {name}")
+                print(f"  {id_col} {arrow} {name}", file=sys.stderr)
             if len(matches) > 20:
-                print(f"  ... und {len(matches) - 20} weitere")
+                print(f"  ... und {len(matches) - 20} weitere", file=sys.stderr)
             return 1
         street_id = matches[0][0]
 
@@ -211,7 +240,7 @@ def main() -> int:
     try:
         today = get_today()
     except ValueError as exc:
-        print(str(exc))
+        print(str(exc), file=sys.stderr)
         return 1
 
     street_label, events = fetch_events(
@@ -221,6 +250,27 @@ def main() -> int:
 
     host = urlparse(calendar_url).hostname or calendar_url
     city = host.split(".")[0].capitalize()
+
+    if args.json_output:
+        if period:
+            selected = events
+        elif args.all:
+            selected = [e for e in events if e.collection_date >= today]
+        else:
+            selected = [e for e in events if today <= e.collection_date <= end_date]
+
+        payload = {
+            "city": city,
+            "calendar_url": calendar_url,
+            "street_id": street_id,
+            "street": street_label,
+            "date": today.isoformat(),
+            "period": period or ("all" if args.all else f"days_{args.days}"),
+            "events": [serialize_event(ev, today) for ev in selected],
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
     header = f"Abfallkalender {city} – {street_label or f'Street ID {street_id}'}"
     rule = style.wrap("=" * len(header), ANSI_DIM)
     print(rule)

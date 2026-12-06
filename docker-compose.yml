@@ -17,4 +17,5 @@ services:
       # Optional: next_10, next_20, days_7, days_14, all.2026, 01.2026..12.2026
       FILTER_PERIOD: "${FILTER_PERIOD:-}"
       DAYS: "${DAYS:-7}"
+      OUTPUT_FORMAT: "${OUTPUT_FORMAT:-}"
       TZ: Europe/Berlin
