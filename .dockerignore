@@ -1,16 +1,7 @@
-.git
-.github
-.gitignore
-.env
-.env.example
-.venv
-venv
-.ruff_cache
-__pycache__
-*.py[cod]
-docs
-README.md
-docker-compose.yml
-pyproject.toml
-requirements.in
-requirements-dev.txt
+# Strict allowlist: ignore everything except runtime files
+*
+!/app/
+!/app/**
+!requirements.txt
+**/__pycache__
+**/*.py[cod]
